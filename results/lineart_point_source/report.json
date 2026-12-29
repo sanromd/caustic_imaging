@@ -1,0 +1,120 @@
+{
+  "spec": {
+    "lens_size": 0.05,
+    "target_size": null,
+    "n": 1.49,
+    "throw": 1.0,
+    "min_thickness": 0.003,
+    "source": "point",
+    "source_distance": 0.3,
+    "resolution": 256,
+    "floor": 0.05,
+    "ot_iters": 300,
+    "ot_tol": 0.002,
+    "height_iters": 4,
+    "source_iters": 3
+  },
+  "lens": {
+    "relief_pv_mm": 4.580051678106684,
+    "max_slope_rad": 0.24240709645368044,
+    "rms_slope_rad": 0.14843924299161326,
+    "max_thickness_mm": 7.580051678106684,
+    "min_thickness_mm": 3.0,
+    "slope_residual_rms_rad": 0.0001560274401702643,
+    "ot_iterations": 31,
+    "ot_misplaced_mass": 0.07502749174305469,
+    "ot_supersample": [
+      5,
+      3
+    ],
+    "pixel_mm": 0.1953125,
+    "max_slope_deg": 13.626066994484404
+  },
+  "metrics": {
+    "nominal": {
+      "pearson": 0.9823170281041115,
+      "ssim": 0.8635919134285042,
+      "nrmse": 0.18816004125027083,
+      "power_on_image": 0.9802595579438951,
+      "rays": 1048576,
+      "lost_sidewall": 0.019593777644905885,
+      "lost_tir": 0.0
+    },
+    "defocus": [
+      {
+        "pearson": 0.6051465485058866,
+        "ssim": 0.3950431256994746,
+        "nrmse": 0.7995177358849899,
+        "D_ratio": 0.8,
+        "D_m": 0.8
+      },
+      {
+        "pearson": 0.7262244320307175,
+        "ssim": 0.5298484628636084,
+        "nrmse": 0.6913956866148374,
+        "D_ratio": 0.9,
+        "D_m": 0.9
+      },
+      {
+        "pearson": 0.9823170281041115,
+        "ssim": 0.8635919134285042,
+        "nrmse": 0.18816004125027083,
+        "D_ratio": 1.0,
+        "D_m": 1.0
+      },
+      {
+        "pearson": 0.6752919730136797,
+        "ssim": 0.6947052781699734,
+        "nrmse": 0.9123988267329811,
+        "D_ratio": 1.1,
+        "D_m": 1.1
+      },
+      {
+        "pearson": 0.4496197640378043,
+        "ssim": 0.6441079206295639,
+        "nrmse": 1.441655355083109,
+        "D_ratio": 1.25,
+        "D_m": 1.25
+      }
+    ],
+    "source": [
+      {
+        "pearson": 0.9823170281041115,
+        "ssim": 0.8635919134285042,
+        "nrmse": 0.18816004125027083,
+        "source_diameter": 0.0,
+        "predicted_blur_mm": 0.0
+      },
+      {
+        "pearson": 0.7625126897801692,
+        "ssim": 0.385524325121996,
+        "nrmse": 0.6502176884432628,
+        "source_diameter": 0.001,
+        "predicted_blur_mm": 3.3333333333333335,
+        "r_vs_disk_blur_model": 0.9912226579679048
+      },
+      {
+        "pearson": 0.6524679079696777,
+        "ssim": 0.24586705011578305,
+        "nrmse": 0.7588363195890973,
+        "source_diameter": 0.002,
+        "predicted_blur_mm": 6.666666666666667,
+        "r_vs_disk_blur_model": 0.9888072509920159
+      }
+    ],
+    "dispersion": {
+      "n_C": 1.487439024390244,
+      "n_d": 1.49,
+      "n_F": 1.4959756097560974,
+      "abbe": 57.4,
+      "max_lateral_colour_mm": 2.090383698008445,
+      "rms_lateral_colour_mm": 1.2712868245504718,
+      "r_red_vs_blue": 0.45521668922927744
+    }
+  },
+  "input": "lineart",
+  "timing_s": {
+    "design": 35.917394161224365,
+    "trace": 14.728348970413208
+  }
+}
