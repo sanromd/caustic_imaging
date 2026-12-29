@@ -50,7 +50,10 @@ The input can be any format that Pillow reads (PNG, JPEG, TIFF, BMP, WebP, 16-bi
 | `--invert` | off | swap black and white |
 | `--rays-per-cell` | 4 | s, so s × s rays per cell in the trace |
 | `--stl` | off | also write `lens.stl` (mm, closed solid, flat face is the entrance) |
-| `--no-studies` | off | skip the defocus, source-size, and dispersion traces |
+| `--no-studies` | off | skip the defocus, source-size, and dispersion traces (colour mode: skip the alignment test) |
+| `--colour` | off | colour mode: three lenses, one each for a red, green, and blue LED (see below) |
+| `--led-red`, `--led-green`, `--led-blue` | 625,20; 525,35; 460,25 | LED peak wavelength and FWHM in nm |
+| `--lens-pitch` | lens size + 5 mm | centre spacing of the three colour lenses |
 
 Each run writes `overview.png`, `defocus.png`, `source_size.png`, `dispersion_convergence.png`, `report.json` (all numbers), `height_m.npy` (exit surface in metres, zero mean), `wall_irradiance.npy`, and `design_target.npy`. Row 0 of the arrays is the bottom of the image (−y). The back face is at `min(h) − min_thickness`.
 
@@ -63,9 +66,51 @@ des = design_lens(target, LensSpec(lens_size=0.05, throw=1.0, n=1.49))
 print(des.info)  # relief, slopes, thickness, OT convergence
 ```
 
+## Colour images
+
+Black-and-white and colour photos both work in the default mode: the photo is converted to luminance and one lens projects it in the colour of the lamp. One clear lens cannot project a colour image. It only steers light and does not filter it, so every point on the wall receives the same spectrum and only the brightness changes. Each surface point also has only two free parameters (the slopes in x and y), but a colour image needs three independent channel maps.
+
+`--colour` uses three lenses side by side along x, one for each of a red, a green, and a blue LED (or a white source behind a colour filter). Each lens gets its own target, and the outer lenses carry a prism wedge so that all three images land on the same area of the wall, where the colours add.
+
+```bash
+python -m caustic design photo.jpg --colour --out results/photo_colour
+python -m caustic design photo.jpg --colour --source point --source-distance 0.3 --stl --out results/photo_colour_leds
+```
+
+How the channels are made (`caustic/colour.py`):
+
+1. The image is decoded to linear sRGB and converted to CIE XYZ.
+2. The CIE 1931 colour matching functions (multi-lobe Gaussian fit of Wyman, Sloan, and Shirley, 2013) give the XYZ of each LED spectrum, which is modelled as a Gaussian with the given peak and FWHM.
+3. Each pixel is solved for the three LED powers that reproduce its XYZ. A negative power means that the colour is outside the LED gamut; it is clipped and the clipped fraction is reported. With the default LEDs, all sRGB colours are inside the gamut.
+4. Each power map is the target of one lens. Each lens is designed at its LED's peak wavelength, with n from a Cauchy fit through `--n` at 587.6 nm and `--abbe`. The relative LED powers that the image needs are reported as `power_share`.
+5. The trace integrates each LED's spectrum at five wavelengths, adds the three wall images in XYZ, and compares them with the target using CIEDE2000 (ΔE₀₀; about 2 is just noticeable side by side). It also measures the registration of each channel by phase correlation, the spread across each LED band (the same rays traced at peak − FWHM/2 and peak + FWHM/2), and the effect of a 1 mrad beam tilt (collimated) or a 1 mm LED offset (point source) on the green channel.
+
+The default LED wavelengths and widths are typical values for RGB LEDs (recalled, medium confidence). Measure your LEDs and pass the real values with `--led-red`, `--led-green`, and `--led-blue`.
+
+Results for three 50 mm lenses at 55 mm pitch, D = 1 m, n_d = 1.49, Abbe 57.4 (verified, `results/*rgb*/report.json`):
+
+| Example | ΔE₀₀ mean, lit areas | ΔE₀₀ median, lit areas | ΔE₀₀ mean, all | Registration (worst channel) | LED band spread rms (R, G, B) | Max thickness (outer, centre) |
+|---|---|---|---|---|---|---|
+| Colour chart, collimated LEDs | 3.2 | 1.8 | 8.8 | 0.035 mm | 0.08, 0.03, 0.25 mm | 9.0, 3.6 mm |
+| Coffee photo (CC0), collimated LEDs | 3.2 | 2.4 | 4.6 | 0.010 mm | 0.09, 0.02, 0.26 mm | 8.8, 3.3 mm |
+| Colour chart, LEDs 0.3 m behind the lenses | 3.0 | 1.7 | 8.2 | 0.028 mm | 0.13, 0.30, 0.42 mm | 11.2, 7.5 mm |
+
+"Lit areas" are pixels brighter than 10 % of white. The all-pixel mean is dominated by the dark background, where the 5 % floor is noisy and slightly tinted, and where a small absolute error is a large ΔE₀₀. Each channel alone matches its target at r = 0.988–0.992.
+
+![colour photo](results/coffee_rgb_collimated/colour_overview.png)
+
+Findings:
+
+- Alignment is the main practical risk. A 1 mrad tilt of the green beam moves the green image by 1.0 mm on the wall and raises the mean ΔE₀₀ from 8.8 to 11.4 (chart) and from 4.6 to 11.8 (photo). For the LED version, a 1 mm LED offset moves the green image by 3.25 mm, which is D/L_s = 3.3 times the offset, and raises the mean ΔE₀₀ from 8.2 to 17.5. So the LEDs must sit within about 0.1–0.3 mm of the lens axes for sub-millimetre registration (inferred from the same scaling).
+- The outer lenses need a wedge of about 6.3–6.5° to send their light 55 mm sideways, which makes them 8.7–9.0 mm thick instead of 3.3–3.6 mm. Tilting the outer lenses instead would remove most of the wedge.
+- Dispersion within each LED band is small for the centre lens and largest for the blue outer lens (0.25 mm rms collimated, 0.42 mm rms with LEDs), because the spread scales with Δn/(n − 1) times the total deflection.
+- For the coffee photo, the red LED carries 57 % of the radiant power, green 32 %, and blue 11 %. The LEDs must be driven at these ratios, or the image colour balance shifts.
+
+![colour checks](results/colourchart_rgb_collimated/colour_checks.png)
+
 ## Example results
 
-All four examples use a 50 mm square lens, a 50 mm square wall image, n = 1.49, D = 1.0 m, a 256 × 256 grid, a 5 % floor, and 1 048 576 traced rays. Regenerate them with `python scripts/run_examples.py` (about 2.5 min). The numbers come from `results/*/report.json` (verified: computed by the code in this repository).
+All four examples use a 50 mm square lens, a 50 mm square wall image, n = 1.49, D = 1.0 m, a 256 × 256 grid, a 5 % floor, and 1 048 576 traced rays. Regenerate them with `python scripts/run_examples.py grey` (about 2.5 min). The numbers come from `results/*/report.json` (verified: computed by the code in this repository).
 
 | Example | Relief PV | Max slope | Max thickness | Traced r | Traced SSIM | Power on image |
 |---|---|---|---|---|---|---|
@@ -107,6 +152,13 @@ With an Abbe number of 57.4, the C and F lines are deflected about 1.7 % differe
 - A uniform target magnified 2× gives the paraxial paraboloid h = (M − 1) r² / (2 D (n − 1)) within 2 %, and the trace spreads the light uniformly over the larger square (std/mean < 5 %, > 99 % of the power on the image).
 - Energy is conserved in the trace: no rays are lost in the collimated case, and the histogram sum equals the power that lands on the image.
 
+`tests/test_colour.py` (all pass):
+
+- The colour matching functions give the equal-energy white point x = y = 1/3 within 0.005.
+- The Cauchy index fit returns n_d at 587.6 nm and the given Abbe number.
+- The LED powers reproduce the XYZ of random sRGB colours to 1e-10, with no colours outside the default LED gamut.
+- An off-axis lens with a uniform target is the exact Snell prism (mean slope within 2 %), and its traced light lands uniformly on the shared image area (std/mean < 5 %, > 99 % of the power).
+
 Each `report.json` also gives the OT misplaced-mass fraction at the end (3–7.5 % on the 256 grid, mostly pixel-scale error at sharp edges; for the chart it falls to 3.5 % at 512, and r rises from 0.980 to 0.990), and the RMS slope residual after integration (0.07–0.2 mrad, the part of the requested slope field that was not exactly curl-free).
 
 ## Limitations
@@ -117,6 +169,7 @@ Each `report.json` also gives the OT misplaced-mass fraction at the end (3–7.5
 - The point-source model is an on-axis Lambertian emitter behind a flat back face. A real phone LED has a phosphor area of about 1–2 mm (recalled, medium confidence) and a lens of its own. Measure the real emission pattern before you design for a specific phone.
 - Diffraction is ignored. For a 0.2 mm feature on the lens and 550 nm light, the diffraction angle is about 2.8 mrad, so about 2.8 mm at 1 m (inferred, order of magnitude). This is comparable to the geometric blur of a small LED and limits how fine the detail can be.
 - The STL export was not checked in a slicer or printed.
+- Colour mode assumes Gaussian LED spectra, perfect colour filters, and a display white of D65. The ΔE₀₀ values compare the simulated wall with the target in the same exposure; they do not include the wall's own colour or the room light.
 
 ## References
 
@@ -126,5 +179,6 @@ These were recalled, not checked against the sources.
 - Y. Lucet, "Faster than the fast Legendre transform, the linear-time Legendre transform", Numerical Algorithms 16, 171–185 (1997).
 - Y. Schwartzburg, R. Testuz, A. Tagliasacchi, and M. Pauly, "High-contrast computational caustic design", ACM Transactions on Graphics 33(4), SIGGRAPH 2014.
 - M. Ferraro, "Hiding images in plastic" (blog post, 2021).
+- C. Wyman, P.-P. Sloan, and P. Shirley, "Simple analytic approximations to the CIE XYZ color matching functions", Journal of Computer Graphics Techniques 2(2), 1–11 (2013).
 
-The "camera" photograph comes from scikit-image, which lists it as CC0 (photographer Lav Varshney). The line art and the test chart are generated by `caustic/targets.py`. The code is released under the Unlicense.
+The "camera" and "coffee" photographs come from scikit-image, which lists them as CC0 (photographers Lav Varshney and Rachel Michetti); "chelsea" is also CC0 (Stefan van der Walt). The line art, the test chart, and the colour chart are generated by `caustic/targets.py`. The code is released under the Unlicense.

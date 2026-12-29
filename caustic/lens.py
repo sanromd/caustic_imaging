@@ -39,6 +39,8 @@ class LensSpec:
     ot_tol: float = 2e-3
     height_iters: int = 4
     source_iters: int = 3          # outer passes that update the point-source field
+    offset_x: float = 0.0          # lens centre relative to the wall-image centre [m]
+    offset_y: float = 0.0          # (for side-by-side lenses that share one wall image)
 
     def to_dict(self):
         return asdict(self)
@@ -186,8 +188,9 @@ def design_lens(target: np.ndarray, spec: LensSpec | None = None, verbose: bool 
 
     # physical coordinates, centred on the optical axis
     cx, cy = 0.5 * nx * grid.h, 0.5 * ny * grid.h
-    xs = (grid.x - cx) * L
-    ys = (grid.y - cy) * L
+    ox, oy = spec.offset_x, spec.offset_y
+    xs = (grid.x - cx) * L + ox
+    ys = (grid.y - cy) * L + oy
     X, Y = np.meshgrid(xs, ys)
 
     # target with floor (keeps the map continuous where the image is black)
@@ -202,7 +205,7 @@ def design_lens(target: np.ndarray, spec: LensSpec | None = None, verbose: bool 
         inc = np.zeros(X.shape + (3,)); inc[..., 2] = 1.0
         passes = 1
     elif spec.source == "point":
-        inc, mu = point_source_field(X, Y, spec.source_distance, spec.n, spec.min_thickness + 0.5e-3)
+        inc, mu = point_source_field(X - ox, Y - oy, spec.source_distance, spec.n, spec.min_thickness + 0.5e-3)
         passes = max(1, spec.source_iters)
     else:
         raise ValueError("source must be 'collimated' or 'point'")
@@ -228,7 +231,7 @@ def design_lens(target: np.ndarray, spec: LensSpec | None = None, verbose: bool 
             if verbose:
                 print(f"[design] pass {ps} height iteration {k}: max change {change*1e6:.2f} um")
         if spec.source == "point" and ps < passes - 1:
-            inc, mu = point_source_field_exact(X, Y, h, h.min() - spec.min_thickness,
+            inc, mu = point_source_field_exact(X - ox, Y - oy, h, h.min() - spec.min_thickness,
                                                spec.source_distance, spec.n, dx)
     # how far the integrated surface is from the requested slopes (curl part)
     gy, gx = np.gradient(h, dx)

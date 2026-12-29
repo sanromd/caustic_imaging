@@ -41,6 +41,7 @@ def _jittered_points(extent, nx, ny, s, rng):
 def trace_lens(design: LensDesign, n: float | None = None, rays_per_cell: int = 4,
                source: str | None = None, source_distance: float | None = None,
                source_diameter: float = 0.0, angular_diameter: float = 0.0,
+               beam_tilt=(0.0, 0.0), source_shift=(0.0, 0.0),
                seed: int = 0, chunk: int = 1_000_000):
     """Trace rays through the lens.
 
@@ -55,6 +56,10 @@ def trace_lens(design: LensDesign, n: float | None = None, rays_per_cell: int = 
     angular_diameter : full angular diameter [rad] of a distant extended source
         (collimated case, e.g. the Sun, 9.3e-3 rad).  0 gives a perfectly
         collimated beam.
+    beam_tilt : (tx, ty) [rad] tilt of the collimated beam (alignment error).
+    source_shift : (dx, dy) [m] lateral shift of the point LED from the lens
+        axis (alignment error).  The LED sits on the axis of its own lens,
+        which is at (spec.offset_x, spec.offset_y).
 
     Returns dict with exit points P (N,3), directions d (N,3), weights w (N,),
     launch index idx (N,) of each surviving ray, and the power budget.
@@ -85,12 +90,17 @@ def trace_lens(design: LensDesign, n: float | None = None, rays_per_cell: int = 
                 ia /= np.linalg.norm(ia, axis=-1, keepdims=True)
             else:
                 ia = np.zeros((m, 3)); ia[:, 2] = 1.0
+            if beam_tilt[0] or beam_tilt[1]:
+                ia[:, 0] += np.tan(beam_tilt[0]) * ia[:, 2]
+                ia[:, 1] += np.tan(beam_tilt[1]) * ia[:, 2]
+                ia /= np.linalg.norm(ia, axis=-1, keepdims=True)
             w = np.ones(m)
         elif source == "point":
             # emitter point on a disk facing +z, at z = zb - L_s
             r = 0.5 * source_diameter * np.sqrt(rng.random(m))
             th = 2 * np.pi * rng.random(m)
-            ex, ey = r * np.cos(th), r * np.sin(th)
+            ex = r * np.cos(th) + spec.offset_x + source_shift[0]
+            ey = r * np.sin(th) + spec.offset_y + source_shift[1]
             v = np.stack([x - ex, y - ey, np.full(m, L_s)], -1)
             R = np.linalg.norm(v, axis=-1)
             ia = v / R[:, None]

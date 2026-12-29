@@ -1,0 +1,113 @@
+{
+  "input": "colourchart",
+  "mode": "colour",
+  "spec": {
+    "lens_size": 0.05,
+    "target_size": null,
+    "n": 1.49,
+    "throw": 1.0,
+    "min_thickness": 0.003,
+    "source": "collimated",
+    "source_distance": 0.3,
+    "resolution": 256,
+    "floor": 0.05,
+    "ot_iters": 300,
+    "ot_tol": 0.002,
+    "height_iters": 4,
+    "source_iters": 3,
+    "offset_x": 0.0,
+    "offset_y": 0.0
+  },
+  "pitch_m": 0.055,
+  "abbe": 57.4,
+  "leds": [
+    {
+      "name": "red",
+      "peak_nm": 625.0,
+      "fwhm_nm": 20.0
+    },
+    {
+      "name": "green",
+      "peak_nm": 525.0,
+      "fwhm_nm": 35.0
+    },
+    {
+      "name": "blue",
+      "peak_nm": 460.0,
+      "fwhm_nm": 25.0
+    }
+  ],
+  "gamut": {
+    "out_of_gamut_fraction": 0.0,
+    "clipped_power_fraction": -0.0
+  },
+  "channels": [
+    {
+      "led": "red",
+      "peak_nm": 625.0,
+      "fwhm_nm": 20.0,
+      "n": 1.4884974530706698,
+      "lens_centre_x_mm": -55.0,
+      "power_share": 0.3547821816167821,
+      "pearson": 0.990377225160046,
+      "ssim": 0.8128350571900387,
+      "registration_mm": 0.013810679320049757,
+      "band_spread_rms_mm": 0.08226604589883717,
+      "band_spread_max_mm": 0.09386925319122616,
+      "relief_pv_mm": 5.971404518996755,
+      "max_slope_deg": 7.183354093094445,
+      "max_thickness_mm": 8.971404518996755
+    },
+    {
+      "led": "green",
+      "peak_nm": 525.0,
+      "fwhm_nm": 35.0,
+      "n": 1.493270345945621,
+      "lens_centre_x_mm": 0.0,
+      "power_share": 0.37260453215101347,
+      "pearson": 0.9908145350536486,
+      "ssim": 0.8124758264931239,
+      "registration_mm": 0.03521046167445302,
+      "band_spread_rms_mm": 0.027338725426665114,
+      "band_spread_max_mm": 0.05982591924499782,
+      "relief_pv_mm": 0.6178094215376415,
+      "max_slope_deg": 1.5736134975843425,
+      "max_thickness_mm": 3.6178094215376415
+    },
+    {
+      "led": "blue",
+      "peak_nm": 460.0,
+      "fwhm_nm": 25.0,
+      "n": 1.4981757841044012,
+      "lens_centre_x_mm": 55.0,
+      "power_share": 0.2726132862322043,
+      "pearson": 0.991935794783845,
+      "ssim": 0.859142275010671,
+      "registration_mm": 0.030881617775081836,
+      "band_spread_rms_mm": 0.2517495889219306,
+      "band_spread_max_mm": 0.2871584478825946,
+      "relief_pv_mm": 5.702906627225297,
+      "max_slope_deg": 7.023339613273872,
+      "max_thickness_mm": 8.702906627225298
+    }
+  ],
+  "colour": {
+    "deltaE2000_mean": 8.752428001960608,
+    "deltaE2000_median": 5.91594432707588,
+    "deltaE2000_p95": 24.1122305133751,
+    "lit_fraction": 0.5216827392578125,
+    "deltaE2000_mean_lit": 3.150184602746205,
+    "deltaE2000_median_lit": 1.7594069171462499,
+    "deltaE2000_mean_blur2px": 3.8408689697243097
+  },
+  "tolerance": {
+    "case": "green beam tilted 1 mrad",
+    "green_shift_mm": 1.025576620035994,
+    "deltaE2000_mean": 11.354149350008012,
+    "deltaE2000_p95": 31.167559778983527
+  },
+  "timing_s": {
+    "design": 18.826131582260132,
+    "trace": 76.29407811164856
+  }
+}

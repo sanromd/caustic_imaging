@@ -6,4 +6,4 @@ from .targets import load_image, builtin_target, BUILTIN_TARGETS
 
 __all__ = ["Grid", "solve_ot", "LensSpec", "design_lens", "trace_lens", "irradiance",
            "load_image", "builtin_target", "BUILTIN_TARGETS"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

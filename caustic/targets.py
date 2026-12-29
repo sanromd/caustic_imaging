@@ -13,13 +13,43 @@ from PIL import Image, ImageDraw
 
 def _srgb_to_linear(c):
     c = np.asarray(c, float)
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0.04045) + 0.055) / 1.055) ** 2.4)
 
 
 def _fit_shape(h, w, resolution):
     if w >= h:
         return max(int(round(resolution * h / w)), 8), resolution
     return resolution, max(int(round(resolution * w / h)), 8)
+
+
+def _resize_linear(A: np.ndarray, resolution: int) -> np.ndarray:
+    """Resize a linear-light 2-D array (Lanczos) so the longer side is ``resolution``."""
+    ny, nx = _fit_shape(*A.shape, resolution)
+    R = np.asarray(Image.fromarray(A.astype(np.float32), mode="F").resize((nx, ny), Image.LANCZOS))
+    return np.clip(R, 0, None)
+
+
+def load_image_rgb(path: str, resolution: int = 256, gamma: str = "srgb", invert: bool = False) -> np.ndarray:
+    """Load an image file as linear RGB (ny, nx, 3), values 0..1, row 0 at the bottom.
+
+    Greyscale files give three equal channels.  Transparent pixels become black.
+    """
+    im = Image.open(path)
+    im.load()
+    if im.mode in ("I;16", "I;16B", "I;16L", "I"):
+        arr = np.asarray(im, float); arr = arr / max(arr.max(), 1)
+        rgb = np.repeat(arr[..., None], 3, -1); alpha = None
+    else:
+        im = im.convert("RGBA")
+        a = np.asarray(im, float) / 255.0
+        rgb, alpha = a[..., :3], a[..., 3]
+    lin = _srgb_to_linear(rgb) if gamma == "srgb" else rgb
+    if alpha is not None:
+        lin = lin * alpha[..., None]
+    if invert:
+        lin = lin.max() - lin
+    out = np.stack([_resize_linear(lin[..., k], resolution) for k in range(3)], -1)
+    return np.flipud(out / max(out.max(), 1e-12))
 
 
 def load_image(path: str, resolution: int = 256, gamma: str = "srgb", invert: bool = False) -> np.ndarray:
@@ -129,9 +159,82 @@ def target_camera(n=256):
     return np.clip(Yr, 0, None) / Yr.max()
 
 
-BUILTIN_TARGETS = {"lineart": target_lineart, "chart": target_chart, "camera": target_camera}
+def _hsv_to_rgb(h, s, v):
+    i = np.floor(h * 6).astype(int) % 6
+    f = h * 6 - np.floor(h * 6)
+    p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+    choices = [(v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q)]
+    out = np.zeros(h.shape + (3,))
+    for k, (r, g, b) in enumerate(choices):
+        m = i == k
+        out[m, 0], out[m, 1], out[m, 2] = r[m], g[m], b[m]
+    return out
+
+
+def target_colourchart(n=256):
+    """Colour test chart (linear sRGB): primary and secondary bars, a hue wheel, and a grey ramp."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.zeros((n, n, 3))
+    bars = [(1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0.2, 0.2, 0.2)]
+    top = y < 0.2
+    k = np.minimum((x * 8).astype(int), 7)
+    for j, c in enumerate(bars):
+        m = top & (k == j)
+        img[m] = c
+    # hue wheel: hue = angle, saturation = radius, value 1
+    cx, cy, R = 0.32, 0.6, 0.26
+    rr = np.hypot(x - cx, y - cy); th = (np.arctan2(y - cy, x - cx) / (2 * np.pi)) % 1.0
+    m = rr < R
+    img[m] = _srgb_to_linear(_hsv_to_rgb(th, np.clip(rr / R, 0, 1), np.ones_like(th)))[m]
+    # horizontal grey ramp and a warm-to-cool ramp, lower right
+    m = (x > 0.66) & (x < 0.96) & (y > 0.36) & (y < 0.52)
+    ramp = (y - 0.36) / 0.16
+    img[m] = np.stack([ramp, ramp, ramp], -1)[m]
+    m = (x > 0.66) & (x < 0.96) & (y > 0.62) & (y < 0.9)
+    t = (x - 0.66) / 0.30
+    img[m] = _srgb_to_linear(np.stack([1 - 0.8 * t, 0.55 + 0 * t, 0.2 + 0.8 * t], -1))[m]
+    from scipy import ndimage
+    return np.stack([ndimage.gaussian_filter(img[..., c], 0.5) for c in range(3)], -1)
+
+
+def _skimage_rgb(name, n):
+    from skimage import data
+    rgb = _srgb_to_linear(getattr(data, name)() / 255.0)
+    out = np.stack([_resize_linear(rgb[..., k], n) for k in range(3)], -1)
+    return out / out.max()
+
+
+def target_coffee(n=256):
+    """scikit-image 'coffee' photo (CC0, photographer Rachel Michetti), 2:3 aspect."""
+    return _skimage_rgb("coffee", n)
+
+
+def target_chelsea(n=256):
+    """scikit-image 'chelsea' photo of a cat (CC0, photographer Stefan van der Walt)."""
+    return _skimage_rgb("chelsea", n)
+
+
+BUILTIN_TARGETS = {"lineart": target_lineart, "chart": target_chart, "camera": target_camera,
+                   "colourchart": target_colourchart, "coffee": target_coffee, "chelsea": target_chelsea}
+COLOUR_TARGETS = {"colourchart", "coffee", "chelsea"}
+
+
+def luminance(rgb_linear: np.ndarray) -> np.ndarray:
+    """Rec. 709 luminance of linear RGB."""
+    return rgb_linear @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def builtin_target_rgb(name: str, resolution: int = 256) -> np.ndarray:
+    """Built-in target as linear RGB (ny, nx, 3), row 0 at the bottom (-y)."""
+    img = BUILTIN_TARGETS[name](resolution)
+    if img.ndim == 2:
+        img = np.repeat(img[..., None], 3, -1)
+    return np.flipud(img)
 
 
 def builtin_target(name: str, resolution: int = 256) -> np.ndarray:
     """Built-in target as a linear-luminance array, row 0 at the bottom (-y)."""
-    return np.flipud(BUILTIN_TARGETS[name](resolution))
+    img = BUILTIN_TARGETS[name](resolution)
+    if img.ndim == 3:
+        img = luminance(img)
+    return np.flipud(img / img.max())
